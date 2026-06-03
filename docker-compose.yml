@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:14
+    container_name: aviachat-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-aviachat}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-aviachat}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  brain:
+    build:
+      context: ./brain
+      dockerfile: Dockerfile
+    container_name: aviachat-brain
+    environment:
+      GIGACHAT_KEY: ${GIGACHAT_KEY:?Не задан GIGACHAT_KEY (положите в корневой .env)}
+      LLM_PROVIDER_DEFAULT: ${LLM_PROVIDER_DEFAULT:-gigachat}
+      SALUTE_SPEECH_KEY: ${SALUTE_SPEECH_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      searxng:
+        condition: service_started
+    volumes:
+      - ./brain/data:/app/data
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).status==200 else 1)\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: aviachat-searxng
+    ports:
+      - "8888:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8888/
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: aviachat-app
+    environment:
+      PYTHON_BRAIN_URL: http://brain:8001
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME:-aviachat}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      brain:
+        condition: service_healthy
+
+volumes:
+  pg_data:

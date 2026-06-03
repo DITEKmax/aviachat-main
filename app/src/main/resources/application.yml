@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: aviachat
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:aviachat}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          lob:
+            non_contextual_creation: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: 8080
+  error:
+    include-message: always
+    include-binding-errors: always
+
+python:
+  brain:
+    base-url: ${PYTHON_BRAIN_URL:http://localhost:8001}
+    timeout: ${PYTHON_BRAIN_TIMEOUT:300s}
+    connect-timeout: 5s
+
+storage:
+  uploads-dir: ${UPLOADS_DIR:./data/uploads}
+  max-file-size-bytes: 10485760
+  allowed-mime-types:
+    - audio/webm
+    - audio/wav
+  audio-synthesized-ttl-hours: 24
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  level:
+    root: INFO
+    ru.rutmiit.aviachat: DEBUG
+    org.springframework.web: INFO
